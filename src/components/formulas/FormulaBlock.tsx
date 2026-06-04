@@ -58,12 +58,12 @@ const ConditionalBlock: React.FC<{ formula: FormulaData; onFactorClick?: (id: st
   }
 
   return (
-    <span className="formula-block formula-block-conditional">
+    <div className="formula-block formula-block-conditional">
       {branches.map((b, i) => {
         const label = getBranchLabel(b, i, branches.length);
         const cls = getBranchClassSuffix(b, i, branches.length);
         return (
-          <span
+          <div
             key={i}
             className={`formula-block-conditional-branch formula-block-conditional-${cls}`}
           >
@@ -73,7 +73,7 @@ const ConditionalBlock: React.FC<{ formula: FormulaData; onFactorClick?: (id: st
                 {b.condition}
               </span>
             )}
-            <span className="formula-block-paren">(</span>
+            <span className="formula-block-arrow">→</span>
             {b.valueKind === 'formula' ? (
               <FormulaBlockInner
                 formula={b.value as FormulaData}
@@ -85,11 +85,10 @@ const ConditionalBlock: React.FC<{ formula: FormulaData; onFactorClick?: (id: st
                 onFactorClick={onFactorClick}
               />
             )}
-            <span className="formula-block-paren">)</span>
-          </span>
+          </div>
         );
       })}
-    </span>
+    </div>
   );
 };
 

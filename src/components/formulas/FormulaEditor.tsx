@@ -6,7 +6,6 @@ import {
   getBranchClassSuffix,
   makeFactorBranch,
 } from '../../utils/conditional-branches';
-import FormulaBlock from './FormulaBlock';
 
 interface FormulaEditorProps {
   formula: FormulaData;
@@ -684,12 +683,6 @@ const FormulaEditor: React.FC<FormulaEditorProps> = ({ formula, onUpdate }) => {
 
   return (
     <div className="formula-editor">
-      <div className="formula-editor-visual">
-        <div className="formula-editor-visual-label">Visual Preview:</div>
-        <div className="formula-editor-visual-block">
-          <FormulaBlock formula={formula} />
-        </div>
-      </div>
       <div className="formula-editor-form">
         {renderEditor()}
       </div>
