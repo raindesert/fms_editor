@@ -234,8 +234,12 @@ function fmsFactorXml(factor: FactorData | undefined, factorIndex: number, inden
 /**
  * Serialize a single branch of a conditional as a FMS <factor> element.
  * The value child is one of:
- *   - <text>value</text>          for simple factor values
- *   - <formula name="...">...     for nested formulas
+ *   - <text>value</text>          for simple factor values AND expression-type
+ *                                 formulas (e.g. "r2^3"). The simplified form
+ *                                 drops the <formula name="expression"> and
+ *                                 inner <factor> wrappers for expressions.
+ *   - <formula name="...">...     for nested formulas (arithmetic, conditional,
+ *                                 sigma, extract, recursive, equation)
  *   - <equation>...</equation>    for nested equation formulas
  */
 function fmsBranchFactorXml(branch: ConditionBranch, factorIndex: number, innerIndent: string): string {
@@ -244,6 +248,13 @@ function fmsBranchFactorXml(branch: ConditionBranch, factorIndex: number, innerI
     : '';
   if (branch.valueKind === 'formula') {
     const f = branch.value as FormulaData;
+    // Simplified form for expression-type formulas: just emit <text>value</text>
+    // directly inside the branch's <factor>, no <formula name="expression">
+    // wrapper and no inner <factor>.
+    if (f.type === 'expression') {
+      const val = (f as FormulaData).expressionText ?? '';
+      return `${innerIndent}<factor factorIndex="${factorIndex}"${condAttr}><text>${escapeXml(val)}</text></factor>`;
+    }
     const fname = f.formulaName || fmsFormulaName(f.type);
     // Nested formula: open <factor>, then the inner <formula name="..."> with
     // its factors indented one level deeper, then close </factor> on its own line.
@@ -407,6 +418,14 @@ function parseFmsFactor(node: Element): FactorData {
   return factor;
 }
 
+/** Heuristic: does this <text> value look like an expression (vs a simple
+ *  literal/identifier)? Expressions contain operators or parentheses; simple
+ *  values are bare identifiers or numbers. */
+function looksLikeExpression(text: string): boolean {
+  if (!text) return false;
+  return /[+\-*/^%<>=()!&|]/.test(text);
+}
+
 /** Read a branch's condition + value out of a <factor> or <branch> element. */
 function parseBranchValue(node: Element, index: number): { cond: string; branch: ConditionBranch } {
   const cond = node.getAttribute('condition') || '';
@@ -414,6 +433,27 @@ function parseBranchValue(node: Element, index: number): { cond: string; branch:
   const innerEquation = node.querySelector(':scope > equation');
   const textEl = node.querySelector(':scope > text');
   if (innerFormula) {
+    // Old format: <formula name="expression"><factor><text>expr</text></factor></formula>
+    // — unwrap to read the expression text and treat as an expression formula.
+    if ((innerFormula.getAttribute('name') || '').toLowerCase() === 'expression') {
+      const innerText = innerFormula.querySelector(':scope > factor > text')
+        || innerFormula.querySelector(':scope > text');
+      const val = (innerText?.textContent || '').trim();
+      return {
+        cond,
+        branch: {
+          id: `b_parsed_${index}`,
+          condition: cond,
+          valueKind: 'formula',
+          value: {
+            id: `b_parsed_expr_${index}`,
+            type: 'expression',
+            resultName: val,
+            expressionText: val,
+          } as FormulaData,
+        },
+      };
+    }
     const nested = parseFmsFormula(innerFormula);
     return {
       cond,
@@ -439,6 +479,25 @@ function parseBranchValue(node: Element, index: number): { cond: string; branch:
     };
   }
   const val = (textEl?.textContent || '').trim();
+  // Simplified form: <factor><text>value</text></factor>. If the text looks
+  // like an expression (has operators or parens), represent it as an
+  // expression-type formula so it round-trips back out the same way.
+  if (looksLikeExpression(val)) {
+    return {
+      cond,
+      branch: {
+        id: `b_parsed_${index}`,
+        condition: cond,
+        valueKind: 'formula',
+        value: {
+          id: `b_parsed_expr_${index}`,
+          type: 'expression',
+          resultName: val,
+          expressionText: val,
+        } as FormulaData,
+      },
+    };
+  }
   return {
     cond,
     branch: {
