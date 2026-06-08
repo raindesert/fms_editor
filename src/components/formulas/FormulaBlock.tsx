@@ -131,20 +131,29 @@ const ExtractBlock: React.FC<{ formula: FormulaData; onFactorClick?: (id: string
   </span>
 );
 
-const RecursiveBlock: React.FC<{ formula: FormulaData; onFactorClick?: (id: string) => void }> = ({ formula, onFactorClick }) => (
-  <span className="formula-block formula-block-recursive">
-    <span className="formula-block-keyword">REC</span>
-    <span className="formula-block-paren">(</span>
-    {formula.baseFormula && <FormulaBlockInner formula={formula.baseFormula} onFactorClick={onFactorClick} />}
-    {formula.recursiveFactor && (
-      <>
-        <span className="formula-block-separator">, </span>
-        <FactorValue factor={formula.recursiveFactor} onFactorClick={onFactorClick} />
-      </>
-    )}
-    <span className="formula-block-paren">)</span>
-  </span>
-);
+const RecursiveBlock: React.FC<{ formula: FormulaData; onFactorClick?: (id: string) => void }> = ({ formula, onFactorClick }) => {
+  // r2 = f(r1): render as REC( variable , relation , [stopCond] → stopValue )
+  const v = formula.recursionVariable;
+  const rel = formula.recursionRelation;
+  const stop = formula.stopResult;
+  const stopCond = stop?.condition || '';
+  return (
+    <span className="formula-block formula-block-recursive">
+      <span className="formula-block-keyword">REC</span>
+      <span className="formula-block-paren">(</span>
+      <FactorValue factor={v} onFactorClick={onFactorClick} />
+      <span className="formula-block-separator">, </span>
+      <FactorValue factor={rel} onFactorClick={onFactorClick} />
+      <span className="formula-block-separator">, </span>
+      {stopCond && (
+        <span className="formula-block-expression-text">[{stopCond}]</span>
+      )}
+      <span className="formula-block-arrow">→</span>
+      <FactorValue factor={stop} onFactorClick={onFactorClick} />
+      <span className="formula-block-paren">)</span>
+    </span>
+  );
+};
 
 const FormulaBlockInner: React.FC<{ formula: FormulaData; onFactorClick?: (id: string) => void }> = ({ formula, onFactorClick }) => {
   switch (formula.type) {

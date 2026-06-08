@@ -52,11 +52,14 @@ export function serializeToJSON(data: FormulaData): object {
   }
 
   // Recursive
-  if (data.baseFormula) {
-    obj.baseFormula = serializeToJSON(data.baseFormula);
+  if (data.recursionVariable) {
+    obj.recursionVariable = serializeFactor(data.recursionVariable);
   }
-  if (data.recursiveFactor) {
-    obj.recursiveFactor = serializeFactor(data.recursiveFactor);
+  if (data.recursionRelation) {
+    obj.recursionRelation = serializeFactor(data.recursionRelation);
+  }
+  if (data.stopResult) {
+    obj.stopResult = serializeFactor(data.stopResult);
   }
 
   // Sigma
@@ -76,13 +79,16 @@ export function serializeToJSON(data: FormulaData): object {
   return obj;
 }
 
-function serializeFactor(factor: { id: string; label?: string; value?: string; childFormula?: FormulaData }): object {
+function serializeFactor(factor: { id: string; label?: string; value?: string; condition?: string; childFormula?: FormulaData }): object {
   const obj: Record<string, unknown> = { id: factor.id };
   if (factor.label !== undefined) {
     obj.label = factor.label;
   }
   if (factor.value !== undefined) {
     obj.value = factor.value;
+  }
+  if (factor.condition !== undefined) {
+    obj.condition = factor.condition;
   }
   if (factor.childFormula) {
     obj.childFormula = serializeToJSON(factor.childFormula);
@@ -138,11 +144,14 @@ export function deserializeFromJSON(json: Record<string, unknown>): FormulaData 
   }
 
   // Recursive
-  if (json.baseFormula) {
-    data.baseFormula = deserializeFromJSON(json.baseFormula as Record<string, unknown>);
+  if (json.recursionVariable) {
+    data.recursionVariable = deserializeFactor(json.recursionVariable as Record<string, unknown>);
   }
-  if (json.recursiveFactor) {
-    data.recursiveFactor = deserializeFactor(json.recursiveFactor as Record<string, unknown>);
+  if (json.recursionRelation) {
+    data.recursionRelation = deserializeFactor(json.recursionRelation as Record<string, unknown>);
+  }
+  if (json.stopResult) {
+    data.stopResult = deserializeFactor(json.stopResult as Record<string, unknown>);
   }
 
   // Sigma
@@ -162,8 +171,8 @@ export function deserializeFromJSON(json: Record<string, unknown>): FormulaData 
   return data;
 }
 
-function deserializeFactor(json: Record<string, unknown>): { id: string; label?: string; value?: string; childFormula?: FormulaData } {
-  const factor: { id: string; label?: string; value?: string; childFormula?: FormulaData } = {
+function deserializeFactor(json: Record<string, unknown>): { id: string; label?: string; value?: string; condition?: string; childFormula?: FormulaData } {
+  const factor: { id: string; label?: string; value?: string; condition?: string; childFormula?: FormulaData } = {
     id: json.id as string,
   };
   if (json.label !== undefined) {
@@ -171,6 +180,9 @@ function deserializeFactor(json: Record<string, unknown>): { id: string; label?:
   }
   if (json.value !== undefined) {
     factor.value = json.value as string;
+  }
+  if (json.condition !== undefined) {
+    factor.condition = json.condition as string;
   }
   if (json.childFormula) {
     factor.childFormula = deserializeFromJSON(json.childFormula as Record<string, unknown>);
@@ -318,11 +330,16 @@ function fmsFormulaInnerXml(data: FormulaData, indent: string): string {
       return xml;
     }
     case 'recursive': {
+      // FMS recursive encoding: three <factor> children
+      //   factor[1] (no condition): recursion variable, e.g. "r1"
+      //   factor[2] (no condition): recursion relation, e.g. "f(r1-1)"
+      //   factor[3] (condition="..."): stop condition; the inner <text> is
+      //                               the result value when the stop fires,
+      //                               e.g. condition="r1=1" text="5"
       let xml = '';
-      xml += fmsFactorXml(data.recursiveFactor, 1, inner) + '\n';
-      if (data.baseFormula) {
-        xml += `${inner}<factor factorIndex="2" condition=""><text>${escapeXml(data.baseFormula.resultName || '')}</text></factor>\n`;
-      }
+      xml += fmsFactorXml(data.recursionVariable, 1, inner) + '\n';
+      xml += fmsFactorXml(data.recursionRelation, 2, inner) + '\n';
+      xml += fmsFactorXml(data.stopResult, 3, inner) + '\n';
       return xml;
     }
     case 'equation': {
@@ -606,16 +623,13 @@ function parseFmsFormula(node: Element): FormulaData {
       return data;
     }
     case 'recursive': {
-      if (factors[0]) data.recursiveFactor = parseFmsFactor(factors[0]);
-      if (factors[1]) {
-        const baseFactor = parseFmsFactor(factors[1]);
-        data.baseFormula = {
-          id: 'base',
-          type: 'expression',
-          resultName: baseFactor.value,
-          expressionText: baseFactor.value,
-        };
-      }
+      // FMS recursive encoding: three <factor> children
+      //   factor[1]: recursion variable (text)
+      //   factor[2]: recursion relation (text)
+      //   factor[3]: stop condition on attribute, stop value as <text>
+      if (factors[0]) data.recursionVariable = parseFmsFactor(factors[0]);
+      if (factors[1]) data.recursionRelation = parseFmsFactor(factors[1]);
+      if (factors[2]) data.stopResult = parseFmsFactor(factors[2]);
       return data;
     }
     case 'expression':
@@ -758,9 +772,15 @@ export function generateFormulaPreview(data: FormulaData): string {
     }
 
     case 'recursive': {
-      const base = data.baseFormula ? generateFormulaPreview(data.baseFormula) : '?';
-      const factor = getFactorLabel(data.recursiveFactor);
-      return `RECURSIVE(${base}, ${factor})`;
+      // r2 = f(r1): REC(r1, f(r1-1), [r1=1] → 5)
+      const v = getFactorLabel(data.recursionVariable);
+      const rel = getFactorLabel(data.recursionRelation);
+      const stop = data.stopResult;
+      const stopVal = getFactorLabel(stop);
+      const stopCond = stop?.condition || '';
+      return stopCond
+        ? `REC(${v}, ${rel}, [${stopCond}] → ${stopVal})`
+        : `REC(${v}, ${rel}, → ${stopVal})`;
     }
 
     case 'sigma': {

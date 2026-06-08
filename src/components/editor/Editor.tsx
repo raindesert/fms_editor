@@ -44,8 +44,9 @@ function createEmptyFormula(type: FormulaType): FormulaData {
     case 'recursive':
       return {
         ...base,
-        baseFormula: { id: 'base', type: 'expression', resultName: '', expressionText: '' },
-        recursiveFactor: { id: 'rec_factor' },
+        recursionVariable: { id: 'rec_var' },
+        recursionRelation: { id: 'rec_rel' },
+        stopResult: { id: 'rec_stop' },
       };
     case 'expression':
       return { ...base, expressionText: '' };

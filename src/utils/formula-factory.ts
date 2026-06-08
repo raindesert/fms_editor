@@ -74,8 +74,9 @@ export function createFormula(type: FormulaType, id?: string): FormulaData {
       return {
         id: baseId,
         type,
-        baseFormula: createFormula('add', generateId('formula')),
-        recursiveFactor: createDefaultFactor('factor'),
+        recursionVariable: createDefaultFactor('variable'),
+        recursionRelation: createDefaultFactor('relation'),
+        stopResult: createDefaultFactor('stopValue'),
       };
 
     case 'sigma':
@@ -118,8 +119,9 @@ function deepClone(data: FormulaData): FormulaData {
     })),
     source: deepCloneFactor(data.source),
     index: deepCloneFactor(data.index),
-    baseFormula: data.baseFormula ? deepClone(data.baseFormula) : undefined,
-    recursiveFactor: deepCloneFactor(data.recursiveFactor),
+    recursionVariable: deepCloneFactor(data.recursionVariable),
+    recursionRelation: deepCloneFactor(data.recursionRelation),
+    stopResult: deepCloneFactor(data.stopResult),
     startValue: deepCloneFactor(data.startValue),
     endValue: deepCloneFactor(data.endValue),
     sigmaExpression: data.sigmaExpression ? deepClone(data.sigmaExpression) : undefined,
@@ -208,13 +210,16 @@ export function validateFormula(data: FormulaData): string[] {
       break;
 
     case 'recursive':
-      if (!data.baseFormula) {
-        errors.push('Recursive formula requires baseFormula');
-      } else {
-        errors.push(...validateFormula(data.baseFormula).map(e => `baseFormula.${e}`));
+      if (!data.recursionVariable) {
+        errors.push('Recursive formula requires recursionVariable');
       }
-      if (!data.recursiveFactor) {
-        errors.push('Recursive formula requires recursiveFactor');
+      if (!data.recursionRelation) {
+        errors.push('Recursive formula requires recursionRelation');
+      }
+      if (!data.stopResult) {
+        errors.push('Recursive formula requires stopResult');
+      } else if (!data.stopResult.condition) {
+        errors.push('Recursive formula stopResult requires a stop condition');
       }
       break;
 

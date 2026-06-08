@@ -57,8 +57,13 @@ export interface FormulaData {
   source?: FactorData;
   index?: FactorData;
   // Recursive
-  baseFormula?: FormulaData;
-  recursiveFactor?: FactorData;
+  // - recursionVariable: the variable being recursed (factor[1] in FMS XML), e.g. "r1"
+  // - recursionRelation: the recursive relation expression (factor[2]), e.g. "f(r1-1)"
+  // - stopResult: the value when recursion stops (factor[3]); its `condition`
+  //   attribute holds the stop condition, e.g. condition="r1=1", value="5"
+  recursionVariable?: FactorData;
+  recursionRelation?: FactorData;
+  stopResult?: FactorData;
   // Sigma
   startValue?: FactorData;
   endValue?: FactorData;

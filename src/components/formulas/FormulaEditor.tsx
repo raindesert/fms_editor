@@ -457,34 +457,67 @@ const ExtractBody: React.FC<FormulaEditorProps> = ({ formula, onUpdate }) => (
   </>
 );
 
-const RecursiveBody: React.FC<FormulaEditorProps> = ({ formula, onUpdate }) => (
-  <>
-    <div className="formula-editor-row">
-      <span className="formula-editor-label">Recursive factor:</span>
-      <FactorInput
-        factor={formula.recursiveFactor}
-        factorIndex={1}
-        onChange={f => onUpdate({ ...formula, recursiveFactor: f })}
-      />
-    </div>
-    <div className="formula-editor-row">
-      <span className="formula-editor-label">Base (result name ref):</span>
-      <FactorInput
-        factor={formula.baseFormula ? { id: 'base', value: formula.baseFormula.resultName || '' } : undefined}
-        factorIndex={2}
-        onChange={f => onUpdate({
-          ...formula,
-          baseFormula: f?.value ? {
-            id: 'base',
-            type: 'expression',
-            resultName: f.value,
-            expressionText: f.value,
-          } : undefined,
-        })}
-      />
-    </div>
-  </>
-);
+const RecursiveBody: React.FC<FormulaEditorProps> = ({ formula, onUpdate }) => {
+  const stop = formula.stopResult;
+  const stopCondition = stop?.condition || '';
+  const stopValue = stop?.value || stop?.label || '';
+
+  const updateStop = (patch: { condition?: string; value?: string }) => {
+    const next: FactorData = {
+      id: stop?.id || 'stopResult',
+    };
+    if (patch.condition !== undefined) next.condition = patch.condition;
+    else if (stop?.condition !== undefined) next.condition = stop.condition;
+    if (patch.value !== undefined) next.value = patch.value;
+    else if (stop?.value !== undefined) next.value = stop.value;
+    if (stop?.label && patch.value === undefined) next.label = stop.label;
+    onUpdate({ ...formula, stopResult: next });
+  };
+
+  return (
+    <>
+      <div className="formula-editor-row">
+        <span className="formula-editor-label">Recursion variable:</span>
+        <FactorInput
+          factor={formula.recursionVariable}
+          factorIndex={1}
+          onChange={f => onUpdate({ ...formula, recursionVariable: f })}
+        />
+      </div>
+      <div className="formula-editor-row">
+        <span className="formula-editor-label">Recursion relation:</span>
+        <FactorInput
+          factor={formula.recursionRelation}
+          factorIndex={2}
+          onChange={f => onUpdate({ ...formula, recursionRelation: f })}
+        />
+      </div>
+      <div className="formula-editor-row">
+        <span className="formula-editor-label">Stop condition:</span>
+        <input
+          type="text"
+          className="formula-editor-input formula-editor-input-condition"
+          value={stopCondition}
+          onChange={e => updateStop({ condition: e.target.value })}
+          placeholder="e.g. r1=1"
+          title="Condition that terminates the recursion"
+          spellCheck={false}
+        />
+      </div>
+      <div className="formula-editor-row">
+        <span className="formula-editor-label">Stop value:</span>
+        <input
+          type="text"
+          className="formula-editor-input formula-editor-input-value"
+          value={stopValue}
+          onChange={e => updateStop({ value: e.target.value })}
+          placeholder="value to return when stop condition is met"
+          spellCheck={false}
+        />
+      </div>
+    </>
+  );
+};
 
 const EquationBody: React.FC<FormulaEditorProps> = ({ formula, onUpdate }) => {
   const eqs = formula.equations || [];
